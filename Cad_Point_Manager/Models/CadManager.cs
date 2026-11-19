@@ -1567,16 +1567,14 @@ namespace Cad_Point_Manager.Models
                     uint ltId = sceneIdMap.GetOrAddLineTypeId(obj.LineType, out var isNewLtype);
                     if (isNewLtype) { stateBuffers.InitializeLineTypeState(sceneIdMap.MaxLineTypeId, obj.LineType, ltId); }
 
-                    if (obj is DrawingSText text &&
-                        text.TextRenderStyle == TextRenderStyle.Triangle)
+                    if (obj is DrawingSText text)
                     {
                         text.UpdateVertices(resCache, lid, ltId, sceneIdMap, stateBuffers, RenderOrigin);
                         text.StartTextVertexIndex = vertices.Count;
                         vertices.AddRange(text.TextVertices);
                         text.EndTextVertexIndex = vertices.Count - 1;
                     }
-                    if (obj is DrawingMtext mtext &&
-                         mtext.TextRenderStyle == TextRenderStyle.Triangle)
+                    if (obj is DrawingMtext mtext)
                     {
                         mtext.UpdateVertices(resCache, lid, ltId, sceneIdMap, stateBuffers, RenderOrigin);
                         mtext.StartTextVertexIndex = vertices.Count;

@@ -11,6 +11,7 @@ using netDxf;
 using netDxf.Entities;
 using PdfSharpCore.Drawing;
 using SharpDX.Direct2D1;
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
 using Brush = SharpDX.Direct2D1.Brush;
@@ -197,6 +198,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             var basePdf = PdfDrawingHelpers.WorldToPdf(Position, context.WorldToPdf);
 
             var state = context.Graphics.Save();
+
             if (Math.Abs(rotDeg) > 0.0001) { context.Graphics.RotateAtTransform(rotDeg, basePdf); }
 
             var rows = MtextBlock.Rows.ToList();
@@ -285,6 +287,10 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             { baseAlignment = MTextAlignment.Center; }
             else { baseAlignment = MTextAlignment.Left; }
 
+            Debug.WriteLine($"\n\nDxfMtext.Value: {DxfMtext.Value}\n\n");
+
+            bool pendingLineBreak = false;
+
             foreach (var text in texts)
             {
                 TextSegmentInformation currentSegment = new("", baseColor, ColorType, FontFamilyName, DxfMtext.Height,
@@ -360,7 +366,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                     }
                     else if (Regex.IsMatch(value, lineBreakPattern))
                     {
-                        currentSegment.IsNewLine = true;
+                        pendingLineBreak = true;
                     }
                     else if (Regex.IsMatch(value, paragraphIndentPattern)) { }
                     else if (Regex.IsMatch(value, underlineStartPattern))
@@ -417,15 +423,17 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                     else
                     {
                         currentSegment.Text += value;
+                        currentSegment.IsNewLine = pendingLineBreak;
+                        pendingLineBreak = false;
 
-                        if (currentSegment.HasValue) { textSegments.Add(currentSegment); }
+                        if (currentSegment.HasValue)
+                        {
+                            textSegments.Add(currentSegment);
+                        }
 
                         currentSegment = new("", currentSegment.ObjectColor, currentSegment.ColorType, currentSegment.Font, currentSegment.TextHeight,
                             currentSegment.IsBold, currentSegment.IsItalic, currentSegment.IsUnderlined, currentSegment.IsOverstriked,
-                            currentSegment.IsStrikethrough, currentSegment.IsNewLine, currentSegment.TextAlignment)
-                        {
-                            IsNewLine = false
-                        };
+                            currentSegment.IsStrikethrough, false, currentSegment.TextAlignment);
                     }
                 }
 

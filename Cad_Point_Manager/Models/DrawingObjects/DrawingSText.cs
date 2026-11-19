@@ -143,9 +143,21 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             }
             else
             {
+                double rotDeg = -Rotation;
+                var basePdf = PdfDrawingHelpers.WorldToPdf(Position, context.WorldToPdf);
+
+                var state = context.Graphics.Save();
+
+                if (Math.Abs(rotDeg) > 0.0001)
+                {
+                    context.Graphics.RotateAtTransform(rotDeg, basePdf);
+                }
+
                 //context.Graphics.DrawString(Text, font, brush, new XPoint(x, y));
                 var stringFormat = TextRenderingHelpers.TextAlignmentToStringFormat(TextAlignment);
                 context.Graphics.DrawString(Text, font, brush, new XPoint(pPdf.X, pPdf.Y), stringFormat);
+
+                context.Graphics.Restore(state);
             }
 
             if (IsUnderlined || IsStrikeOut || IsOverStrike)

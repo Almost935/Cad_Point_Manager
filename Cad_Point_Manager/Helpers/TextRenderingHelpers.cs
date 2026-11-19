@@ -173,16 +173,16 @@ namespace Cad_Point_Manager.Helpers
         {
             return mTextAttachment switch
             {
-                netDxf.Entities.MTextAttachmentPoint.TopLeft => Common.MTextAttachment.TopLeft,
-                netDxf.Entities.MTextAttachmentPoint.TopCenter => Common.MTextAttachment.TopCenter,
-                netDxf.Entities.MTextAttachmentPoint.TopRight => Common.MTextAttachment.TopRight,
-                netDxf.Entities.MTextAttachmentPoint.MiddleLeft => Common.MTextAttachment.MiddleLeft,
-                netDxf.Entities.MTextAttachmentPoint.MiddleCenter => Common.MTextAttachment.MiddleCenter,
-                netDxf.Entities.MTextAttachmentPoint.MiddleRight => Common.MTextAttachment.MiddleRight,
-                netDxf.Entities.MTextAttachmentPoint.BottomLeft => Common.MTextAttachment.BottomLeft,
-                netDxf.Entities.MTextAttachmentPoint.BottomCenter => Common.MTextAttachment.BottomCenter,
-                netDxf.Entities.MTextAttachmentPoint.BottomRight => Common.MTextAttachment.BottomRight,
-                _ => Common.MTextAttachment.MiddleCenter,
+                MTextAttachmentPoint.TopLeft => MTextAttachment.TopLeft,
+                MTextAttachmentPoint.TopCenter => MTextAttachment.TopCenter,
+                MTextAttachmentPoint.TopRight => MTextAttachment.TopRight,
+                MTextAttachmentPoint.MiddleLeft => MTextAttachment.MiddleLeft,
+                MTextAttachmentPoint.MiddleCenter => MTextAttachment.MiddleCenter,
+                MTextAttachmentPoint.MiddleRight => MTextAttachment.MiddleRight,
+                MTextAttachmentPoint.BottomLeft => MTextAttachment.BottomLeft,
+                MTextAttachmentPoint.BottomCenter => MTextAttachment.BottomCenter,
+                MTextAttachmentPoint.BottomRight => MTextAttachment.BottomRight,
+                _ => MTextAttachment.MiddleCenter,
             };
         }
         public static Common.TextAlignment GetTextAlignment(netDxf.Entities.TextAlignment mTextAttachment)
@@ -211,15 +211,15 @@ namespace Cad_Point_Manager.Helpers
         {
             return mTextAttachment switch
             {
-                Common.MTextAttachment.TopLeft => XStringFormats.TopLeft,
-                Common.MTextAttachment.TopCenter => XStringFormats.TopCenter,
-                Common.MTextAttachment.TopRight => XStringFormats.TopRight,
-                Common.MTextAttachment.MiddleLeft => XStringFormats.CenterLeft,
-                Common.MTextAttachment.MiddleCenter => XStringFormats.Center,
-                Common.MTextAttachment.MiddleRight => XStringFormats.CenterRight,
-                Common.MTextAttachment.BottomLeft => XStringFormats.BottomLeft,
-                Common.MTextAttachment.BottomCenter => XStringFormats.BottomCenter,
-                Common.MTextAttachment.BottomRight => XStringFormats.BottomRight,
+                MTextAttachment.TopLeft => XStringFormats.TopLeft,
+                MTextAttachment.TopCenter => XStringFormats.TopCenter,
+                MTextAttachment.TopRight => XStringFormats.TopRight,
+                MTextAttachment.MiddleLeft => XStringFormats.CenterLeft,
+                MTextAttachment.MiddleCenter => XStringFormats.Center,
+                MTextAttachment.MiddleRight => XStringFormats.CenterRight,
+                MTextAttachment.BottomLeft => XStringFormats.BottomLeft,
+                MTextAttachment.BottomCenter => XStringFormats.BottomCenter,
+                MTextAttachment.BottomRight => XStringFormats.BottomRight,
                 _ => XStringFormats.Default
             };
         }
@@ -253,31 +253,31 @@ namespace Cad_Point_Manager.Helpers
 
             return attachmentPoint switch
             {
-                Common.MTextAttachment.TopLeft =>
+                MTextAttachment.TopLeft =>
                     new Vector2(0, -yOffset),
 
-                Common.MTextAttachment.TopCenter =>
+                MTextAttachment.TopCenter =>
                     new Vector2(-(xOffset / 2), -yOffset),
 
-                Common.MTextAttachment.TopRight =>
+                MTextAttachment.TopRight =>
                     new Vector2(-xOffset, -yOffset),
 
-                Common.MTextAttachment.MiddleLeft =>
+                MTextAttachment.MiddleLeft =>
                     new Vector2(0, -yOffset / 2),
 
-                Common.MTextAttachment.MiddleCenter =>
+                MTextAttachment.MiddleCenter =>
                     new Vector2(-(xOffset / 2), -yOffset / 2),
 
-                Common.MTextAttachment.MiddleRight =>
+                MTextAttachment.MiddleRight =>
                     new Vector2(-xOffset, -yOffset / 2),
 
-                Common.MTextAttachment.BottomLeft =>
+                MTextAttachment.BottomLeft =>
                     new Vector2(0, 0),
 
-                Common.MTextAttachment.BottomCenter =>
+                MTextAttachment.BottomCenter =>
                     new Vector2(-(xOffset / 2), 0),
 
-                Common.MTextAttachment.BottomRight =>
+                MTextAttachment.BottomRight =>
                     new Vector2(-xOffset, 0),
 
                 _ => Vector2.Zero

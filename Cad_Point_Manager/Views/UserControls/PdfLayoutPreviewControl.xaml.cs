@@ -4,6 +4,7 @@ using Cad_Point_Manager.Helpers;
 using Cad_Point_Manager.Models;
 using Cad_Point_Manager.Models.Printing;
 using Cad_Point_Manager.Services.Exporting;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -100,86 +101,100 @@ namespace Cad_Point_Manager.Views.UserControls
         #endregion
 
         #region Methods
+
         public void Rebuild()
         {
-            if (ActiveLayout == null ||
-                CadManager == null ||
-                Renderer == null ||
-                Renderer.StateController == null ||
-                Renderer.SceneIdMap == null ||
-                Renderer.ResCache == null)
-            {
+            if (ActiveLayout == null || CadManager == null)
                 return;
-            }
 
-            int renderWidth =
-                (int)Math.Round(ActiveLayout.PageWidth * GlobalHelperProperties.PdfPreviewDpi);
+            var layout = ActiveLayout;
+            var cadManager = CadManager;
 
-            int renderHeight =
-                (int)Math.Round(ActiveLayout.PageHeight * GlobalHelperProperties.PdfPreviewDpi);
+            int renderWidth = Math.Max(1, (int)Math.Round(
+                layout.PageWidth *
+                GlobalHelperProperties.PdfPreviewDpi));
 
-            var worldToPdf = LayoutPdfVectorExporter.BuildWorldToPdfFromCamera(
-                ActiveLayout, CadManager, ActiveLayout.Viewport.Scene.Bounds);
-            using var pdf = LayoutPdfVectorExporter.ExportToStream(ActiveLayout, CadManager, worldToPdf);
+            int renderHeight = Math.Max(1, (int)Math.Round(
+                layout.PageHeight *
+                GlobalHelperProperties.PdfPreviewDpi));
 
-            pdf.Position = 0;
+            var worldToPdf =
+                LayoutPdfVectorExporter.BuildWorldToPdfFromCamera(
+                    layout, cadManager, layout.Viewport.Scene.Bounds);
 
-            var bmp = _previewService.RenderPreview(
+            using var pdf =
+                LayoutPdfVectorExporter.ExportToStream(layout, cadManager, worldToPdf);
+
+            var bitmap = _previewService.RenderPreview(
                 pdf, renderWidth, renderHeight, GlobalHelperProperties.PdfPreviewDpi);
 
-            LayoutPreviewImage.Source = bmp;
+            LayoutPreviewImage.Source = bitmap;
         }
+
+
+
+        private int _previewVersion;
 
         public async Task RebuildAsync()
         {
-            var activeLayout = ActiveLayout;
-            var cadManager = CadManager;
-            var renderer = Renderer;
-            var stateController = renderer?.StateController;
-            var sceneIdMap = renderer?.SceneIdMap;
-            var resCache = renderer?.ResCache;
+            // This method is intended to begin on the WPF UI thread.
+            int version = ++_previewVersion;
 
-            if (activeLayout == null ||
-                cadManager == null ||
-                renderer == null ||
-                stateController == null ||
-                sceneIdMap == null ||
-                resCache == null)
+            if (ActiveLayout == null || CadManager == null)
+                return;
+
+            var layout = ActiveLayout;
+            var cadManager = CadManager;
+
+            int renderWidth = Math.Max(1, (int)Math.Round(
+                layout.PageWidth *
+                GlobalHelperProperties.PdfPreviewDpi));
+
+            int renderHeight = Math.Max(1, (int)Math.Round(
+                layout.PageHeight *
+                GlobalHelperProperties.PdfPreviewDpi));
+
+            var worldToPdf =
+                LayoutPdfVectorExporter.BuildWorldToPdfFromCamera(
+                    layout,
+                    cadManager,
+                    layout.Viewport.Scene.Bounds);
+
+            // Read drawing data and generate the PDF
+            // on the UI thread.
+            byte[] pdfBytes;
+
+            using (var pdf =
+                LayoutPdfVectorExporter.ExportToStream(
+                    layout,
+                    cadManager,
+                    worldToPdf))
+            {
+                pdfBytes = pdf.ToArray();
+            }
+
+            // Only rasterize the completed PDF in the background.
+            var bitmap = await Task.Run(() =>
+            {
+                using var pdf = new MemoryStream(
+                    pdfBytes, writable: false);
+
+                return _previewService.RenderPreview(
+                    pdf,
+                    renderWidth,
+                    renderHeight,
+                    GlobalHelperProperties.PdfPreviewDpi);
+            });
+
+            // An older rebuild should not replace a newer preview.
+            if (version != _previewVersion ||
+                Dispatcher.HasShutdownStarted ||
+                Dispatcher.HasShutdownFinished)
             {
                 return;
             }
 
-            int renderWidth =
-                (int)Math.Round(activeLayout.PageWidth * GlobalHelperProperties.PdfPreviewDpi);
-            int renderHeight =
-                (int)Math.Round(activeLayout.PageHeight * GlobalHelperProperties.PdfPreviewDpi);
-
-            var worldToPdf =
-                   LayoutPdfVectorExporter.BuildWorldToPdfFromCamera(
-                       activeLayout, cadManager, activeLayout.Viewport.Scene.Bounds);
-
-            await Task.Run(() =>
-            {
-                using var pdf =
-                    LayoutPdfVectorExporter.ExportToStream(
-                        activeLayout, cadManager, worldToPdf);
-
-                pdf.Position = 0;
-
-                var bmp =
-                    _previewService.RenderPreview(
-                        pdf, renderWidth, renderHeight, GlobalHelperProperties.PdfPreviewDpi);
-
-                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
-                {
-                    return;
-                }
-
-                Dispatcher.Invoke(() =>
-                {
-                    LayoutPreviewImage.Source = bmp;
-                });
-            });
+            LayoutPreviewImage.Source = bitmap;
         }
 
         private static void OnLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

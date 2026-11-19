@@ -865,6 +865,11 @@ namespace Cad_Point_Manager.ViewModels
         // Printing Methods
         public async Task ExportActiveLayoutAsync(string path)
         {
+            if (JobFileManager.CadManager.Extents == Rect.Empty || ActiveLayout == null)
+            {
+                return;
+            }
+
             var imageUri = ImageHelpers.LoadPackImage("pack://application:,,,/Resources/Images/IQ Contracting - Logo (Square).jpg");
             var templatePrims = TitleblockPrimitiveBuilder.Build(ActiveLayout, imageUri);
 

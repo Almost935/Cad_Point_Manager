@@ -49,6 +49,7 @@ namespace Cad_Point_Manager.Services.Exporting
             }).Task;
         }
 
+
         public static void Export(
             Layout layout,
             CadManager cadManager,
@@ -58,56 +59,20 @@ namespace Cad_Point_Manager.Services.Exporting
             Vector2d renderOrigin,
             bool openAfterExport = false)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPdfPath)!);
+            string? directory =
+                Path.GetDirectoryName(outputPdfPath);
 
-            double pageWpts = layout.PageWidth * PdfPointsPerInch;
-            double pageHpts = layout.PageHeight * PdfPointsPerInch;
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
 
-            using var doc = new PdfDocument();
-            var page = doc.AddPage();
-            page.Width = pageWpts;
-            page.Height = pageHpts;
-
-            using var gfx = XGraphics.FromPdfPage(page);
-            gfx.DrawRectangle(XBrushes.White, 0, 0, pageWpts, pageHpts);
-
-            // --- CLIP TO VIEWPORT FOR CAD ONLY ---
-            var viewportClip = new XRect(
-                layout.Viewport.LocalRectIn.X * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Y * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Width * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Height * PdfPointsPerInch);
-
-            // Capture graphics state *object* so we can restore the exact state.
-            XGraphicsState cadClipState = gfx.Save();
-            gfx.IntersectClip(viewportClip);
-
-            var context = new PdfRenderContext(
-                gfx, worldToPdf, cadManager.OverallDrawingLineTypeScale, 1.0, cadManager.RenderOrigin);
-
-            foreach (var kv in cadManager.Layers)
+            using (var doc = GenerateDocument(
+                layout,
+                cadManager,
+                worldToPdf,
+                templatePrims))
             {
-                var layer = kv.Value;
-
-                if (!layer.IsVisible)
-                    continue;
-
-                foreach (var obj in layer.DrawingObjects)
-                {
-                    var pen = new XPen(
-                        PdfTransform.ToXColor(obj.GetColor().ToVector4()),
-                        0.0);
-
-                    obj.DrawToPdf(context, pen);
-                }
+                doc.Save(outputPdfPath);
             }
-
-
-            DrawCogoPointStrings(gfx, cadManager, worldToPdf);
-
-            gfx.Restore(cadClipState);
-            DrawTitleblockPdf(gfx, templatePrims);
-            doc.Save(outputPdfPath);
 
             _duGlyphPathCache.Clear();
 
@@ -117,63 +82,40 @@ namespace Cad_Point_Manager.Services.Exporting
             }
         }
 
-        public static MemoryStream ExportToStream(Layout layout, CadManager cadManager, Matrix worldToPdf)
-        {
-            Stopwatch sw = Stopwatch.StartNew();
 
+
+        public static MemoryStream ExportToStream(
+            Layout layout,
+            CadManager cadManager,
+            Matrix worldToPdf,
+            IReadOnlyList<TbPrimitive>? templatePrims = null)
+        {
             var stream = new MemoryStream();
 
-            double pageWpts = layout.PageWidth * PdfPointsPerInch;
-            double pageHpts = layout.PageHeight * PdfPointsPerInch;
-
-            using var doc = new PdfDocument();
-            var page = doc.AddPage();
-            page.Width = pageWpts;
-            page.Height = pageHpts;
-
-            using var gfx = XGraphics.FromPdfPage(page);
-            gfx.DrawRectangle(XBrushes.White, 0, 0, pageWpts, pageHpts);
-
-            var viewportClip = new XRect(
-                layout.Viewport.LocalRectIn.X * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Y * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Width * PdfPointsPerInch,
-                layout.Viewport.LocalRectIn.Height * PdfPointsPerInch);
-
-            gfx.IntersectClip(viewportClip);
-
-            PdfRenderContext context = new(gfx, worldToPdf, cadManager.OverallDrawingLineTypeScale, 1.0, cadManager.RenderOrigin);
-
-            foreach (var kv in cadManager.Layers)
+            try
             {
-                var layer = kv.Value;
-
-                if (!layer.IsVisible)
-                    continue;
-
-                foreach (var obj in layer.DrawingObjects)
+                using (var doc = GenerateDocument(
+                    layout,
+                    cadManager,
+                    worldToPdf,
+                    templatePrims))
                 {
-                    var pen = new XPen(
-                        PdfTransform.ToXColor(obj.GetColor().ToVector4()),
-                        0.0);
-
-                    obj.DrawToPdf(context, pen);
+                    doc.Save(stream, false);
                 }
+
+                stream.Position = 0;
+
+                _duGlyphPathCache.Clear();
+
+                return stream;
             }
-
-
-            DrawCogoPointStrings(gfx, cadManager, worldToPdf);
-
-            doc.Save(stream, false);
-            stream.Position = 0;
-
-            _duGlyphPathCache.Clear();
-
-            sw.Stop();
-            Debug.WriteLine($"PDF export completed in {sw.Elapsed.TotalSeconds:F2} seconds.");
-
-            return stream;
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
         }
+
 
         public static MemoryStream ExportViewportPreviewToStream(
             Layout layout, CadManager cadManager, Matrix worldToPdf)
@@ -558,13 +500,13 @@ namespace Cad_Point_Manager.Services.Exporting
             if (cadManager is null)
                 throw new ArgumentNullException(nameof(cadManager));
 
-            if (bounds.IsEmpty ||
-                bounds.Width <= 0 ||
-                bounds.Height <= 0)
-            {
-                throw new ArgumentException(
-                    "Invalid scene bounds.", nameof(bounds));
-            }
+            //if (bounds.IsEmpty ||
+            //    bounds.Width <= 0 ||
+            //    bounds.Height <= 0)
+            //{
+            //    throw new ArgumentException(
+            //        "Invalid scene bounds.", nameof(bounds));
+            //}
 
             var vp = layout.Viewport.LocalRectIn;
 
@@ -601,6 +543,96 @@ namespace Cad_Point_Manager.Services.Exporting
                 0, -scale,
                 pdfCenterX - worldCenterX * scale,
                 pdfCenterY + worldCenterY * scale);
+        }
+
+
+        private static PdfDocument GenerateDocument(
+            Layout layout,
+            CadManager cadManager,
+            Matrix worldToPdf,
+            IReadOnlyList<TbPrimitive>? templatePrims)
+        {
+            double pageWpts = layout.PageWidth * PdfPointsPerInch;
+            double pageHpts = layout.PageHeight * PdfPointsPerInch;
+
+            var doc = new PdfDocument();
+
+            try
+            {
+                var page = doc.AddPage();
+
+                page.Width = pageWpts;
+                page.Height = pageHpts;
+
+                using (var gfx = XGraphics.FromPdfPage(page))
+                {
+                    gfx.DrawRectangle(
+                        XBrushes.White,
+                        0, 0,
+                        pageWpts, pageHpts);
+
+                    // Clip CAD drawing objects to the viewport.
+                    var viewportClip = new XRect(
+                        layout.Viewport.LocalRectIn.X * PdfPointsPerInch,
+                        layout.Viewport.LocalRectIn.Y * PdfPointsPerInch,
+                        layout.Viewport.LocalRectIn.Width * PdfPointsPerInch,
+                        layout.Viewport.LocalRectIn.Height * PdfPointsPerInch);
+
+                    var cadState = gfx.Save();
+
+                    try
+                    {
+                        gfx.IntersectClip(viewportClip);
+
+                        var context = new PdfRenderContext(
+                            gfx,
+                            worldToPdf,
+                            cadManager.OverallDrawingLineTypeScale,
+                            1.0,
+                            cadManager.RenderOrigin);
+
+                        foreach (var kv in cadManager.Layers)
+                        {
+                            var layer = kv.Value;
+
+                            if (!layer.IsVisible)
+                                continue;
+
+                            foreach (var obj in layer.DrawingObjects)
+                            {
+                                var pen = new XPen(
+                                    PdfTransform.ToXColor(
+                                        obj.GetColor().ToVector4()),
+                                    0.0);
+
+                                obj.DrawToPdf(context, pen);
+                            }
+                        }
+
+                        DrawCogoPointStrings(
+                            gfx,
+                            cadManager,
+                            worldToPdf);
+                    }
+                    finally
+                    {
+                        gfx.Restore(cadState);
+                    }
+
+                    // Draw the titleblock outside the CAD clip.
+                    if (templatePrims is not null)
+                    {
+                        DrawTitleblockPdf(gfx, templatePrims);
+                    }
+                }
+
+                return doc;
+            }
+            catch
+            {
+                doc.Dispose();
+                throw;
+            }
         }
 
     }

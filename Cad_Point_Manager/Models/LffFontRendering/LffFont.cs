@@ -12,6 +12,8 @@ namespace Cad_Point_Manager.Models.LffFontRendering
         public float LetterSpacing { get; set; }
         public float WordSpacing { get; set; }
         public float DesignHeight { get; set; }
+        public bool IsShx { get; set; } = false;
+
         public Dictionary<char, LffGlyph> Glyphs { get; } = [];
     }
 }

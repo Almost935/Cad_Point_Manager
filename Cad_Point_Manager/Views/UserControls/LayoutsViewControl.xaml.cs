@@ -327,7 +327,6 @@ namespace Cad_Point_Manager.Views.UserControls
 
         public void ReloadPreview()
         {
-            //PdfLayoutPreviewControl.RebuildAsync();
             PdfLayoutPreviewControl.Rebuild();
         }
 
@@ -541,15 +540,17 @@ namespace Cad_Point_Manager.Views.UserControls
         private static void OnActiveLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var ctrl = (LayoutsViewControl)d;
-            if (ctrl is not null)
+            ctrl?.PdfLayoutPreviewControl.Rebuild();
+
+            if (e.OldValue is Layout oldLayout)
             {
-                //ctrl.PdfLayoutPreviewControl.RebuildAsync();
-                ctrl.PdfLayoutPreviewControl.Rebuild();
+                oldLayout.Viewport.PropertyChanged -= ctrl.ActiveLayoutViewport_PropertyChanged;
             }
 
-            if (e.OldValue is Layout oldLayout) { oldLayout.Viewport.PropertyChanged -= ctrl.ActiveLayoutViewport_PropertyChanged; }
-
-            if (e.NewValue is Layout newLayout) { newLayout.Viewport.PropertyChanged += ctrl.ActiveLayoutViewport_PropertyChanged; }
+            if (e.NewValue is Layout newLayout)
+            {
+                newLayout.Viewport.PropertyChanged += ctrl.ActiveLayoutViewport_PropertyChanged;
+            }
         }
         private async void ActiveLayoutViewport_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {

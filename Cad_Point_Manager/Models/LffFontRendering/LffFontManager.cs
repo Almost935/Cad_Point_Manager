@@ -16,20 +16,44 @@ namespace Cad_Point_Manager.Models.LffFontRendering
         {
             filename = filename.ToLowerInvariant();
 
-            if (_cache.TryGetValue(filename, out var font)) { return font; }
+            if (_cache.TryGetValue(filename, out var font))
+                return font;
 
-            string path = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "Resources",
-                "LffFonts",
-                filename);
-
-            if (!File.Exists(path))
+            if (filename.EndsWith(".shx", StringComparison.OrdinalIgnoreCase))
             {
-                throw new FileNotFoundException($"Unable to locate LFF font '{filename}'. Expected location: {path}");
-            }
+                string jsonFilename =
+                    Path.GetFileNameWithoutExtension(filename) + ".strokes.json";
 
-            font = LffParser.Load(path);
+                string jsonPath = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Resources",
+                    "ShxFonts",
+                    jsonFilename);
+
+                if (!File.Exists(jsonPath))
+                {
+                    throw new FileNotFoundException(
+                        $"Unable to locate SHX font data: {jsonPath}");
+                }
+
+                font = ShxJsonFontLoader.Load(jsonPath);
+            }
+            else
+            {
+                string path = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Resources",
+                    "LffFonts",
+                    filename);
+
+                if (!File.Exists(path))
+                {
+                    throw new FileNotFoundException(
+                        $"Unable to locate LFF font: {path}");
+                }
+
+                font = LffParser.Load(path);
+            }
 
             _cache[filename] = font;
 

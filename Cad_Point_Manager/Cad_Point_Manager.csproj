@@ -160,6 +160,7 @@
     <None Remove="Resources\LffFonts\symusic.lff" />
     <None Remove="Resources\LffFonts\unicode.lff" />
     <None Remove="Resources\Images\IQ Contracting - Logo %28Square%29.jpg" />
+    <None Remove="Resources\ShxFonts\txt.strokes.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -329,6 +330,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\LffFonts\unicode.lff">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ShxFonts\txt.strokes.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

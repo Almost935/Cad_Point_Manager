@@ -8,9 +8,8 @@ namespace Cad_Point_Manager.Models.LffFontRendering
         private static readonly Dictionary<string, (string fontName, TextRenderStyle textRenderStyle)> _fontMap =
             new(StringComparer.OrdinalIgnoreCase)
             {
-                // SHX fonts
-                ["txt"] = ("simplex.lff", TextRenderStyle.Stroke),
-                ["txt.shx"] = ("simplex.lff", TextRenderStyle.Stroke),
+                ["txt"] = ("txt.shx", TextRenderStyle.Stroke),
+                ["txt.shx"] = ("txt.shx", TextRenderStyle.Stroke),
 
                 ["simplex"] = ("simplex.lff", TextRenderStyle.Stroke),
                 ["simplex.shx"] = ("simplex.lff", TextRenderStyle.Stroke),
