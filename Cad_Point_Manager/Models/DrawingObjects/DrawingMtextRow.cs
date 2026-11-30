@@ -18,7 +18,10 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         public Vector2d BaseRowPosition { get; set; } = Vector2d.Zero;
 
         public List<DrawingMtextSegment> Segments => _segments;
-        public double Width => Segments.Sum(s => s.Bounds.Width) + (Segments.Count > 1 ? Segments.Skip(1).Sum(s => s.SpaceWidth) : 0);
+        public double Width =>
+            Segments.Sum(s => s.LffFont?.IsShx == true ? s.AdvanceWidth : s.Bounds.Width)
+            +
+            Segments.Skip(1).Where(s => s.LffFont?.IsShx != true).Sum(s => s.SpaceWidth);
 
         public Vector2d CurrentTranslate { get; private set; } = Vector2d.Zero;
         public Vector2d OverallTranslate { get; private set; } = Vector2d.Zero;
@@ -60,7 +63,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         {
             for (int i = 0; i < Segments.Count; i++)
             {
-                var segment = Segments [i];
+                var segment = Segments[i];
                 double rowHeight = segment.TextHeight;
 
                 if (rowHeight > Height) { Height = rowHeight; }
@@ -72,7 +75,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             double currentXOffset = 0;
             for (int i = 0; i < Segments.Count; i++)
             {
-                var segment = Segments [i];
+                var segment = Segments[i];
 
                 var prevAdvanceWidth = prevSegment?.AdvanceWidth ?? 0;
                 currentXOffset += prevAdvanceWidth;

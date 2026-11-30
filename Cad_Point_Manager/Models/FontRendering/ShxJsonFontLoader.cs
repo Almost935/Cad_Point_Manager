@@ -5,7 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
-namespace Cad_Point_Manager.Models.LffFontRendering
+namespace Cad_Point_Manager.Models.FontRendering
 {
     /// <summary>
     /// Loads stroke geometry extracted from an SHX file into the existing

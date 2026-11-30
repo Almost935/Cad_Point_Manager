@@ -2,7 +2,7 @@
 using SharpDX;
 using System.Collections.Immutable;
 
-namespace Cad_Point_Manager.Models.LffFontRendering
+namespace Cad_Point_Manager.Models.FontRendering
 {
     public sealed class LffStroke
     {

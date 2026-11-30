@@ -5,7 +5,7 @@ using Cad_Point_Manager.Controls.D3DControl.Rendering.Msdf;
 using Cad_Point_Manager.Extensions;
 using Cad_Point_Manager.Helpers;
 using Cad_Point_Manager.Models.DrawingObjects.HelperClasses;
-using Cad_Point_Manager.Models.LffFontRendering;
+using Cad_Point_Manager.Models.FontRendering;
 using Cad_Point_Manager.Services.Exporting;
 using PdfSharpCore.Drawing;
 using SharpDX;
@@ -235,13 +235,18 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             if (TextRenderStyle == TextRenderStyle.Stroke)
             {
                 List<Vector2d> vertices = GetLffVertices();
-
                 LineInstances = GetLineVertices(vertices, layerId, objectId, renderOrigin);
-
                 GetMtextBounds(renderOrigin);
-
                 SpaceWidth = LffFont.WordSpacing * TextHeightScaleFactor;
-                AdvanceWidth = SpaceWidth + Bounds.Width;
+
+                if (LffFont.IsShx)
+                {
+                    AdvanceWidth = GetShxAdvanceWidth();
+                }
+                else
+                {
+                    AdvanceWidth = SpaceWidth + Bounds.Width;
+                }
 
                 TextVertices = [];
             }
@@ -410,6 +415,25 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                 layerId,
                 objectId,
                 renderOrigin);
+        }
+
+        private double GetShxAdvanceWidth()
+        {
+            double width = 0;
+
+            foreach (char c in Text)
+            {
+                if (LffFont.Glyphs.TryGetValue(c, out var glyph))
+                {
+                    width += glyph.AdvanceWidth;
+                }
+                else
+                {
+                    width += LffFont.WordSpacing;
+                }
+            }
+
+            return width * TextHeightScaleFactor * TextWidthScaleFactor;
         }
         #endregion
 

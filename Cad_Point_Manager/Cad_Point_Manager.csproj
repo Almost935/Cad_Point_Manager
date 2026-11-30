@@ -56,8 +56,8 @@
     <Compile Remove="Helpers\VectorEqualityComparer.cs" />
     <Compile Remove="Models\CogoPointRepository.cs" />
     <Compile Remove="Models\Enums.cs" />
-    <Compile Remove="Models\LffFontRendering\FontManager.cs" />
-    <Compile Remove="Models\LffFontRendering\TextRenderStyleResolver.cs" />
+    <Compile Remove="Models\FontRendering\FontManager.cs" />
+    <Compile Remove="Models\FontRendering\TextRenderStyleResolver.cs" />
     <Compile Remove="Models\OffscreenBitmap.cs" />
     <Compile Remove="Models\OffscreenBitmapManager.cs" />
     <Compile Remove="Models\PointRendering\CogoPointTextVerticesDict.cs" />
@@ -160,6 +160,7 @@
     <None Remove="Resources\LffFonts\symusic.lff" />
     <None Remove="Resources\LffFonts\unicode.lff" />
     <None Remove="Resources\Images\IQ Contracting - Logo %28Square%29.jpg" />
+    <None Remove="Resources\ShxFonts\txt.shx" />
     <None Remove="Resources\ShxFonts\txt.strokes.json" />
   </ItemGroup>
 

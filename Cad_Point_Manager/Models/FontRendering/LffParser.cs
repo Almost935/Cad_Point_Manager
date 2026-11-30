@@ -10,7 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Cad_Point_Manager.Models.LffFontRendering
+namespace Cad_Point_Manager.Models.FontRendering
 {
     public static class LffParser
     {

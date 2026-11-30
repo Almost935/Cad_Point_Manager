@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Media;
 
-namespace Cad_Point_Manager.Models.LffFontRendering
+namespace Cad_Point_Manager.Models.FontRendering
 {
     public sealed class LffGlyph
     {

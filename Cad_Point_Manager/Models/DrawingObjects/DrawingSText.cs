@@ -5,7 +5,7 @@ using Cad_Point_Manager.Controls.D3DControl.Rendering.Msdf;
 using Cad_Point_Manager.Extensions;
 using Cad_Point_Manager.Helpers;
 using Cad_Point_Manager.Models.DrawingObjects.HelperClasses;
-using Cad_Point_Manager.Models.LffFontRendering;
+using Cad_Point_Manager.Models.FontRendering;
 using Cad_Point_Manager.Services.Exporting;
 using netDxf.Entities;
 using PdfSharpCore.Drawing;
@@ -191,16 +191,17 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         }
 
         public override void UpdateVertices(
-            ResCache resCache, uint layerId, uint lineTypeId, SceneIdMap sceneIdMap,
-            D3dStateBuffers stateBuffers, Vector2d renderOrigin)
+            ResCache resCache, uint layerId, uint lineTypeId,
+            SceneIdMap sceneIdMap, D3dStateBuffers stateBuffers,
+            Vector2d renderOrigin)
         {
-            GetTextFormat(resCache.WriteFactory);
-            GetTextLayout(resCache.WriteFactory);
-            UpdateFontFace(resCache);
-
             var objectId = sceneIdMap.GetOrAddObjectId(this, out var isNewObj);
-            if (isNewObj) { stateBuffers.InitializeObjectState(sceneIdMap.MaxObjectId, this, objectId); }
 
+            if (isNewObj)
+            {
+                stateBuffers.InitializeObjectState(
+                    sceneIdMap.MaxObjectId, this, objectId);
+            }
 
             if (TextRenderStyle == TextRenderStyle.Stroke)
             {
@@ -213,11 +214,16 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             }
             else
             {
+                GetTextFormat(resCache.WriteFactory);
+                GetTextLayout(resCache.WriteFactory);
+                UpdateFontFace(resCache);
+
                 FontSizeFactor = TextRenderingHelpers.GetFontSizeFactor(
                     resCache, TextLayout, _fontFace);
 
                 (List<Vector2d> vertices, RawRectangleF bounds) =
-                    TextRenderingHelpers.TesselateTextLayout(resCache, TextLayout, Text, _fontFace);
+                    TextRenderingHelpers.TesselateTextLayout(
+                        resCache, TextLayout, Text, _fontFace);
 
                 Bounds = bounds.ToRect();
 
@@ -230,7 +236,6 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             GenerateDecorations(layerId, objectId, renderOrigin);
             ApplyRotation(renderOrigin, [this]);
             GetTextBounds(renderOrigin);
-
         }
         public List<LineInstance> GetLineVertices(
             List<Vector2d> vertices, uint layerId, uint objectId, Vector2d renderOrigin)

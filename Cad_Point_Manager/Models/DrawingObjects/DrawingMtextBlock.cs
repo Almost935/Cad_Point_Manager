@@ -27,14 +27,14 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         public double Rotation { get; set; } = 0;
         public int NumberOfRows => Rows.Count;
         public TextBox TextBox { get; set; } = TextBox.Empty;
-        public Common.MTextAttachment AttachmentPoint { get; set; }
+        public MTextAttachment AttachmentPoint { get; set; }
         public Vector2d AttachmentOffset { get; set; } = Vector2d.Zero; // This will be used to offset the attachment point from the base position
         public bool AllowsWrapping { get; set; } // This can be used to determine whether to allow text wrapping when adding segments
         #endregion
 
         #region Constructors
         public DrawingMtextBlock(
-            double maxWidth, Vector2d basePosition, netDxf.Entities.MTextAttachmentPoint attachmentPoint,
+            double maxWidth, Vector2d basePosition, MTextAttachmentPoint attachmentPoint,
             double rotation, bool allowsWrapping)
         {
             MaxWidth = maxWidth;
@@ -246,14 +246,14 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
                 case Common.MTextAttachment.BottomCenter:
                     TextBox = new TextBox(
-                        BasePosition, 
+                        BasePosition,
                         new Vector2d(BasePosition.X - MaxWidth * 0.5f, BasePosition.Y + textBoxHeight),
                         new Vector2d(BasePosition.X + MaxWidth * 0.5f, BasePosition.Y));
                     break;
 
                 case Common.MTextAttachment.BottomRight:
                     TextBox = new TextBox(
-                        BasePosition, 
+                        BasePosition,
                         new Vector2d(BasePosition.X - MaxWidth, BasePosition.Y + textBoxHeight),
                         new Vector2d(BasePosition.X, BasePosition.Y));
                     break;
@@ -338,12 +338,15 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             {
                 var lastRow = _rows.Last();
 
+                double segmentWidth =
+                    segment.LffFont?.IsShx == true
+                        ? segment.AdvanceWidth
+                        : segment.SpaceWidth + segment.Bounds.Width;
+
                 bool shouldWrap =
                     AllowsWrapping &&
                     MaxWidth > 0 &&
-                    lastRow.Width +
-                    segment.SpaceWidth +
-                    segment.Bounds.Width > MaxWidth;
+                    lastRow.Width + segmentWidth > MaxWidth;
 
                 if (shouldWrap || segment.IsNewLine)
                 {

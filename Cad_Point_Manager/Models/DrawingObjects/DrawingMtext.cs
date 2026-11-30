@@ -5,7 +5,7 @@ using Cad_Point_Manager.Controls.D3DControl.Rendering.Msdf;
 using Cad_Point_Manager.Extensions;
 using Cad_Point_Manager.Helpers;
 using Cad_Point_Manager.Models.DrawingObjects.HelperClasses;
-using Cad_Point_Manager.Models.LffFontRendering;
+using Cad_Point_Manager.Models.FontRendering;
 using Cad_Point_Manager.Services.Exporting;
 using netDxf;
 using netDxf.Entities;

@@ -1,7 +1,7 @@
 ﻿using Cad_Point_Manager.Models.DrawingObjects;
 using System.IO;
 
-namespace Cad_Point_Manager.Models.LffFontRendering
+namespace Cad_Point_Manager.Models.FontRendering
 {
     public static class AutoCadFontResolver
     {
