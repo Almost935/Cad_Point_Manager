@@ -3,6 +3,8 @@ using Cad_Point_Manager.Controls.D3DControl;
 using Cad_Point_Manager.Controls.D3DControl.Rendering.Helpers;
 using Cad_Point_Manager.Extensions;
 using Cad_Point_Manager.Models.DrawingObjects.HelperClasses;
+using Cad_Point_Manager.Services.Exporting;
+using PdfSharpCore.Drawing;
 using SharpDX;
 using Matrix = System.Windows.Media.Matrix;
 
@@ -185,6 +187,28 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             }
 
             return bounds;
+        }
+
+        protected void DrawStrokeToPdf(PdfRenderContext context, XPen pen)
+        {
+            foreach (var line in LineInstances)
+            {
+                Vector2d start = new(
+                    line.Start.X + context.RenderOrigin.X,
+                    line.Start.Y + context.RenderOrigin.Y);
+
+                Vector2d end = new(
+                    line.End.X + context.RenderOrigin.X,
+                    line.End.Y + context.RenderOrigin.Y);
+
+                XPoint p1 = PdfTransform.WorldToPdf(
+                    start, context.WorldToPdf);
+
+                XPoint p2 = PdfTransform.WorldToPdf(
+                    end, context.WorldToPdf);
+
+                context.Graphics.DrawLine(pen, p1, p2);
+            }
         }
         #endregion
     }

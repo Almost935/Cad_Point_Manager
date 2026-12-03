@@ -247,34 +247,33 @@ namespace Cad_Point_Manager.Models.PointRendering
             if (hitTestRange.IsEmpty)
                 return false;
 
-            var testRect = EllipseBounds;
-            testRect.Union(PointNumberBounds);
-            testRect.Union(ElevationBounds);
-            testRect.Union(DescriptionBounds);
-            testRect.Union(ToggleBounds);
-
-            if (!testRect.IsEmpty && testRect.IntersectsWith(hitTestRange))
+            if (EllipseBounds.IntersectsWith(hitTestRange))
                 return true;
 
-            //if (!EllipseBounds.IsEmpty && EllipseBounds.IntersectsWith(hitTestRange))
-            //    return true;
+            if (PointNumberBounds.IntersectsWith(hitTestRange))
+                return true;
 
-            //if (!PointNumberBounds.IsEmpty && PointNumberBounds.IntersectsWith(hitTestRange))
-            //    return true;
+            if (IsElevationVisible &&
+                ElevationBounds.IntersectsWith(hitTestRange))
+                return true;
 
-            //if (!ElevationBounds.IsEmpty && ElevationBounds.IntersectsWith(hitTestRange))
-            //    return true;
+            if (IsDescriptionVisible &&
+                DescriptionBounds.IntersectsWith(hitTestRange))
+                return true;
 
-            //if (!DescriptionBounds.IsEmpty && DescriptionBounds.IntersectsWith(hitTestRange))
-            //    return true;
+            if (IsSelected &&
+                ToggleBounds.IntersectsWith(hitTestRange))
+                return true;
 
-            //if (!ToggleBounds.IsEmpty && IsSelected && ToggleBounds.IntersectsWith(hitTestRange))
-            //    return true;
+            if (HasLeaderLine)
+            {
+                Rect leaderBounds = new(
+                    Position.ToPoint(),
+                    (Position + TextInfoOffset).ToPoint());
 
-            //if (HasLeaderLine)
-            //{
-
-            //}
+                if (leaderBounds.IntersectsWith(hitTestRange))
+                    return true;
+            }
 
             return false;
         }
@@ -409,33 +408,40 @@ namespace Cad_Point_Manager.Models.PointRendering
             //}
         }
 
-        private static double DistanceToCogoPointViaAtlas(CogoPoint point, Vector2d p, MsdfAtlas atlas)
+        private static double DistanceToCogoPointViaAtlas(
+            CogoPoint point, Vector2d p, MsdfAtlas atlas)
         {
-            double minDistance = double.MaxValue;
-
             Point wp = p.ToPoint();
+            double minDistance = DistanceToRect(p, point.EllipseBounds);
+            minDistance = Math.Min(
+                minDistance, MsdfHitTester.DistanceToGlyphs(
+                    atlas, point.PointNumberGlyphs, wp));
 
-            minDistance = Math.Min(
-                minDistance, MsdfHitTester.DistanceToGlyphs(atlas, point.PointNumberGlyphs, wp));
-            minDistance = Math.Min(
-                minDistance, MsdfHitTester.DistanceToGlyphs(atlas, point.ElevationGlyphs, wp));
-            minDistance = Math.Min(
-                minDistance, MsdfHitTester.DistanceToGlyphs(atlas, point.DescriptionGlyphs, wp));
+            if (point.IsElevationVisible)
+            {
+                minDistance = Math.Min(
+                    minDistance,
+                    MsdfHitTester.DistanceToGlyphs(
+                        atlas, point.ElevationGlyphs, wp));
+            }
+
+            if (point.IsDescriptionVisible)
+            {
+                minDistance = Math.Min(
+                    minDistance, MsdfHitTester.DistanceToGlyphs(
+                        atlas, point.DescriptionGlyphs, wp));
+            }
 
             if (point.HasLeaderLine)
             {
-                double leaderDistance = MathHelpers.PointToLineDistance(
-                    p, point.Position, point.Position + point.TextInfoOffset);
-
-                minDistance = Math.Min(minDistance, leaderDistance);
+                double leaderDistance =
+                    MathHelpers.PointToLineDistance(
+                        p, point.Position, point.Position + point.TextInfoOffset);
+                minDistance = Math.Min(
+                    minDistance, leaderDistance);
             }
 
             if (point.IsSelected && point.ToggleBounds.Contains(p))
-            {
-                minDistance = 0.0;
-            }
-
-            if (point.EllipseBounds.Contains(p))
             {
                 minDistance = 0.0;
             }
@@ -473,6 +479,22 @@ namespace Cad_Point_Manager.Models.PointRendering
                 default:
                     throw new ArgumentOutOfRangeException(nameof(line), "Line must be 0, 1, or 2.");
             }
+        }
+
+        private static double DistanceToRect(Vector2d p, Rect rect)
+        {
+            if (rect.IsEmpty)
+                return double.MaxValue;
+
+            double dx = Math.Max(
+                0.0,
+                Math.Max(rect.Left - p.X, p.X - rect.Right));
+
+            double dy = Math.Max(
+                0.0,
+                Math.Max(rect.Top - p.Y, p.Y - rect.Bottom));
+
+            return Math.Sqrt(dx * dx + dy * dy);
         }
         #endregion
     }

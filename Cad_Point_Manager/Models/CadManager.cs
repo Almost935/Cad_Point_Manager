@@ -1368,20 +1368,29 @@ namespace Cad_Point_Manager.Models
 
             return geometries;
         }
-        public List<(double distance, CogoPoint points)> HitTestCogoPoints(Vector2d p, double tolerance, MsdfAtlas atlas)
+        public List<(double distance, CogoPoint points)> HitTestCogoPoints(
+            Vector2d p, double tolerance, MsdfAtlas atlas)
         {
             List<(double distance, CogoPoint points)> hits = [];
 
-            if (HitTestableObjectTree is null) { return hits; }
+            if (CogoPointTree is null)
+                return hits;
 
-            Rect rect = new(p.X - tolerance, p.Y - tolerance, tolerance * 2, tolerance * 2);
+            Rect rect = new(
+                p.X - tolerance, p.Y - tolerance, tolerance * 2, tolerance * 2);
+
             var nodes = CogoPointTree.GetIntersectingNodes(rect);
 
             foreach (var node in nodes)
             {
-                hits.AddRange(node.HitTestCogoPoint(p, rect, atlas));
+                hits.AddRange(
+                    node.HitTestCogoPoint(p, rect, atlas));
             }
-            hits.Sort((x, y) => x.distance.CompareTo(y.distance));
+
+            hits.RemoveAll(h => h.distance > tolerance);
+
+            hits.Sort((x, y) =>
+                x.distance.CompareTo(y.distance));
 
             return hits;
         }

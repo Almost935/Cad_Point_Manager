@@ -3088,22 +3088,26 @@ namespace Cad_Point_Manager.Controls.D3DControl
                 CadManager.Camera.Extents.Width,
                 CadManager.Camera.Extents.Height);
 
-            _maxHalfBaseForAnchors = (drawingShort * MaxCogoToggleToDrawingFraction) * 0.5f;
+            _maxHalfBaseForAnchors =
+                (drawingShort * MaxCogoToggleToDrawingFraction) * 0.5;
 
             _featherWorldForAnchors = FeatherPx * wupp;
-        }
-        private void UpdateToggleAnchorBounds(CogoPoint pt)
-        {
-            double half = Math.Min(
-                _desiredHalfWorldForAnchors,
-                _maxHalfBaseForAnchors * pt.PointGroup.PointScale);
 
-            var center = pt.Position + pt.TextInfoOffset; // world center of the toggle
-            pt.ToggleBounds = new(center.X - half, center.Y - half, 2 * half, 2 * half);
+            if (SelectedCogoPoints is not null)
+            {
+                foreach (var point in SelectedCogoPoints)
+                {
+                    UpdateToggleAnchorBounds(point);
+                }
+            }
+        }
+        private void UpdateToggleAnchorBounds(CogoPoint point)
+        {
+            point.ToggleBounds = GetToggleAnchorBounds(point);
         }
         private bool IsPointInToggleAnchor(CogoPoint point, Vector2d mouse)
         {
-            return mouse.IsWithin(GetToggleAnchorBounds(point));
+            return point.IsSelected && point.ToggleBounds.Contains(mouse);
         }
         private Rect GetToggleAnchorBounds(CogoPoint point)
         {
@@ -3199,7 +3203,7 @@ namespace Cad_Point_Manager.Controls.D3DControl
             point.UpdateOffsetOrientation();
 
             StateController.SetLabelOffsets(
-                point, point.PointNumberOffset.ToSharpDXVector2(), 
+                point, point.PointNumberOffset.ToSharpDXVector2(),
                 point.ElevationOffset.ToSharpDXVector2(),
                 point.DescriptionOffset.ToSharpDXVector2());
 
@@ -3696,18 +3700,10 @@ namespace Cad_Point_Manager.Controls.D3DControl
         }
         public void ResetHoverCogoPointsWithFlush()
         {
-            ResetCogoToggleButtonMouseOverWithoutFlush();
+            ResetHoverCogoPointsWithoutFlush();
+            StateController.FlushPointUpdates();
 
-            if (_mouseOverCogoPoints.Count > 0)
-            {
-                foreach (var p in _mouseOverCogoPoints)
-                {
-                    DehoverObject(p);
-                }
-
-                _mouseOverCogoPoints.Clear();
-                StateController.FlushPointUpdates();
-            }
+            _interactionDirty = true;
         }
 
         private void SelectObject(HitTestableObject hitTestableObject)
@@ -3728,6 +3724,8 @@ namespace Cad_Point_Manager.Controls.D3DControl
                 {
                     if (!dxfPoint.IsSelected)
                     {
+                        UpdateToggleAnchorBounds(dxfPoint);
+
                         dxfPoint.Select();
                         StateController.SetPointSelected(dxfPoint, true);
                     }
