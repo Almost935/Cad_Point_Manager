@@ -1,47 +1,38 @@
 ﻿using Cad_Point_Manager.Common;
-using SharpDX;
-using SixLabors.Fonts;
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Windows;
 
 namespace Cad_Point_Manager.Models.FontRendering
 {
     public static class LffParser
     {
-        private static List<string> _debugHits = new List<string>() { "F", "e", "x", "1" };
-
-        public static LffFont Load(string filename)
+        public static StrokeFont Load(string filename)
         {
-            using var reader = new StreamReader(filename);
+            StrokeFont font = new();
+            StrokeGlyph? currentGlyph = null;
 
-            LffFont font = new();
-            LffGlyph currentGlyph = null;
-
-            while (!reader.EndOfStream)
+            foreach (string rawLine in File.ReadLines(filename))
             {
-                string line = reader.ReadLine()?.Trim();
+                string line = rawLine.Trim();
+                if (line.Length == 0) continue;
 
-                if (string.IsNullOrWhiteSpace(line)) { continue; }
-
-                if (line.StartsWith("#"))
+                if (line.StartsWith('#'))
                 {
                     ParseHeader(font, line);
                     continue;
                 }
 
-                if (line.StartsWith("["))
+                if (line.StartsWith('['))
                 {
                     currentGlyph = ParseGlyphHeader(font, line);
                     continue;
                 }
 
-                if (line.StartsWith("C"))
+                if (currentGlyph is null) continue;
+
+                if (line.StartsWith('C') && IsCopyDirective(line))
                 {
                     CopyGlyph(font, currentGlyph, line);
                     continue;
@@ -51,19 +42,19 @@ namespace Cad_Point_Manager.Models.FontRendering
             }
 
             ComputeGlyphMetrics(font);
-
             return font;
         }
 
-        private static void ParseHeader(LffFont font, string line)
+        private static bool IsCopyDirective(string line) =>
+            line.Length > 1 && int.TryParse(line.AsSpan(1),
+                NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _);
+
+        private static void ParseHeader(StrokeFont font, string line)
         {
-            line = line.Substring(1).Trim();
-
             int colon = line.IndexOf(':');
+            if (colon < 0) return;
 
-            if (colon < 0) { return; }
-
-            string key = line[..colon].Trim();
+            string key = line[1..colon].Trim();
             string value = line[(colon + 1)..].Trim();
 
             switch (key)
@@ -71,143 +62,93 @@ namespace Cad_Point_Manager.Models.FontRendering
                 case "Name":
                     font.Name = value;
                     break;
-
                 case "LetterSpacing":
-                    font.LetterSpacing = float.Parse(value, CultureInfo.InvariantCulture);
+                    font.LetterSpacing = double.Parse(value, CultureInfo.InvariantCulture);
                     break;
-
                 case "WordSpacing":
-                    font.WordSpacing = float.Parse(value, CultureInfo.InvariantCulture);
+                    font.WordSpacing = double.Parse(value, CultureInfo.InvariantCulture);
                     break;
             }
         }
 
-        private static LffGlyph ParseGlyphHeader(LffFont font, string line)
+        private static StrokeGlyph ParseGlyphHeader(StrokeFont font, string line)
         {
-            int closeBracket = line.IndexOf(']');
+            int close = line.IndexOf(']');
+            if (close < 0) throw new FormatException($"Invalid LFF glyph header: {line}");
 
-            if (closeBracket < 0)
-            {
-                throw new FormatException($"Invalid LFF glyph header: '{line}'");
-            }
+            int codePoint = int.Parse(line.AsSpan(1, close - 1),
+                NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
-            string hex = line.Substring(1, closeBracket - 1);
-
-            char c = (char)Convert.ToUInt16(hex, 16);
-
-            LffGlyph glyph = new()
-            {
-                Character = c
-            };
-
-            font.Glyphs.Add(c, glyph);
-
+            StrokeGlyph glyph = new() { CodePoint = codePoint };
+            font.Glyphs.Add(codePoint, glyph);
             return glyph;
         }
 
-        private static void ParsePolyline(LffGlyph glyph, string line)
+        private static void ParsePolyline(StrokeGlyph glyph, string line)
         {
-            LffStroke stroke = new();
-
             Vector2d? previousPoint = null;
 
             foreach (string token in line.Split(';'))
             {
-                string piece = token.Trim();
-
-                string[] parts = piece.Split(',');
-
-                if (parts.Length < 2) { continue; }
+                string[] parts = token.Trim().Split(',');
+                if (parts.Length < 2) continue;
 
                 Vector2d point = new(
                     double.Parse(parts[0], CultureInfo.InvariantCulture),
                     double.Parse(parts[1], CultureInfo.InvariantCulture));
 
-                float bulge = 0;
-
-                if (parts.Length >= 3 && parts[2].StartsWith("A", StringComparison.OrdinalIgnoreCase))
+                double bulge = 0;
+                if (parts.Length >= 3 && parts[2].TrimStart().StartsWith('A'))
                 {
-                    bulge = float.Parse(parts[2].Substring(1), CultureInfo.InvariantCulture);
+                    bulge = double.Parse(parts[2].Trim()[1..], CultureInfo.InvariantCulture);
                 }
 
-                if (previousPoint != null)
-                {
-                    stroke.Segments.Add(
-                        new LffPathSegment
-                        {
-                            Start = previousPoint.Value,
-                            End = point,
-                            Bulge = bulge
-                        });
-                }
+                if (previousPoint.HasValue)
+                    glyph.Lines.Add(new StrokeLine(previousPoint.Value, point, bulge));
 
                 previousPoint = point;
             }
-
-            if (stroke.Segments.Count > 0) { glyph.Strokes.Add(stroke); }
         }
 
-        private static void ComputeGlyphMetrics(LffFont font)
+        private static void CopyGlyph(StrokeFont font, StrokeGlyph target, string line)
         {
-            foreach (var glyph in font.Glyphs.Values)
+            int codePoint = int.Parse(line.AsSpan(1),
+                NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+
+            if (!font.Glyphs.TryGetValue(codePoint, out var source))
+                throw new FormatException($"LFF copied glyph U+{codePoint:X4} has not been parsed yet.");
+
+            target.Lines.AddRange(source.Lines);
+        }
+
+        private static void ComputeGlyphMetrics(StrokeFont font)
+        {
+            foreach (StrokeGlyph glyph in font.Glyphs.Values)
             {
-                bool hasPoint = false;
+                Rect bounds = Rect.Empty;
 
-                double minX = double.MaxValue;
-                double maxX = double.MinValue;
-                double minY = double.MaxValue;
-                double maxY = double.MinValue;
-
-                foreach (var stroke in glyph.Strokes)
+                foreach (StrokeLine line in glyph.Lines)
                 {
-                    foreach (var seg in stroke.Segments)
-                    {
-                        hasPoint = true;
-
-                        minX = Math.Min(minX, seg.Start.X);
-                        minY = Math.Min(minY, seg.Start.Y);
-
-                        maxX = Math.Max(maxX, seg.Start.X);
-                        maxY = Math.Max(maxY, seg.Start.Y);
-
-                        minX = Math.Min(minX, seg.End.X);
-                        minY = Math.Min(minY, seg.End.Y);
-
-                        maxX = Math.Max(maxX, seg.End.X);
-                        maxY = Math.Max(maxY, seg.End.Y);
-                    }
+                    bounds.Union(new Point(line.Start.X, line.Start.Y));
+                    bounds.Union(new Point(line.End.X, line.End.Y));
                 }
 
-                if (!hasPoint) { continue; }
-
-                glyph.Bounds = new RectangleF((float)minX, (float)minY, (float)(maxX - minX), (float)(maxY - minY));
-
-                glyph.AdvanceWidth = (float)(maxX + font.LetterSpacing);
+                glyph.Bounds = bounds;
+                if (!bounds.IsEmpty)
+                    glyph.AdvanceWidth = bounds.Right + font.LetterSpacing;
             }
 
-            if (font.Glyphs.TryGetValue('I', out var testGlyph))
+            if (font.Glyphs.TryGetValue((int)'I', out var capitalI) &&
+                !capitalI.Bounds.IsEmpty)
             {
-                font.DesignHeight = testGlyph.Bounds.Height;
+                font.DesignHeight = capitalI.Bounds.Height;
             }
 
-            if (font.Glyphs.TryGetValue(' ', out var space)) { space.AdvanceWidth = font.WordSpacing; }
-        }
+            if (font.DesignHeight <= 0)
+                throw new FormatException("Unable to determine LFF design height.");
 
-        private static void CopyGlyph(LffFont font, LffGlyph glyph, string line)
-        {
-            ushort code = Convert.ToUInt16(line.Substring(1), 16);
-
-            char sourceChar = (char)code;
-
-            if (!font.Glyphs.TryGetValue(sourceChar, out var sourceGlyph))
-            {
-                throw new Exception($"Referenced glyph '{sourceChar}' has not been parsed.");
-            }
-
-            foreach (var stroke in sourceGlyph.Strokes)
-            {
-                glyph.Strokes.Add(stroke.Clone());
-            }
+            if (font.Glyphs.TryGetValue((int)' ', out var space))
+                space.AdvanceWidth = font.WordSpacing;
         }
     }
 }

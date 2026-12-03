@@ -38,7 +38,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         public bool IsItalic { get; set; }
         public TextLayout TextLayout { get; set; }
         public double FontSizeFactor { get; set; } = 1;
-        public LffFont LffFont { get; set; }
+        public StrokeFont StrokeFont { get; set; }
         public List<TextSegmentInformation> TextSegments { get; private set; } = [];
         public TextAlignment TextAlignment { get; private set; } = TextAlignment.BottomLeft;
 
@@ -96,7 +96,11 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
                 if (TextRenderStyle == TextRenderStyle.Stroke)
                 {
-                    LffFont = LffFontManager.GetFont(FontFamilyName);
+                    StrokeFont = CadFontManager.GetFont(FontFamilyName);
+                }
+                else
+                {
+                    StrokeFont = null;
                 }
             }
             else
@@ -205,7 +209,11 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
             if (TextRenderStyle == TextRenderStyle.Stroke)
             {
-                List<Vector2d> vertices = GetLffVertices();
+                StrokeFont ??= CadFontManager.GetFont(FontFamilyName);
+
+                List<Vector2d> vertices =
+                    StrokeTextGeometryBuilder.GetVertices(
+                        StrokeFont, Text, out _);
 
                 LineInstances = GetLineVertices(
                     vertices, layerId, objectId, renderOrigin);
@@ -222,8 +230,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                     resCache, TextLayout, _fontFace);
 
                 (List<Vector2d> vertices, RawRectangleF bounds) =
-                    TextRenderingHelpers.TesselateTextLayout(
-                        resCache, TextLayout, Text, _fontFace);
+                    TextRenderingHelpers.TesselateTextLayout(resCache, TextLayout, Text, _fontFace);
 
                 Bounds = bounds.ToRect();
 
@@ -244,13 +251,13 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
             if (TextRenderStyle == TextRenderStyle.Triangle) { return lineInstances; }
 
-            if (LffFont is null)
+            if (StrokeFont is null)
             {
-                throw new Exception("LffFont is null.");
+                throw new Exception("StrokeFont is null.");
             }
 
             Bounds = MathHelpers.GetLocalBounds(vertices);
-            TextHeightScaleFactor = TextHeight / LffFont.DesignHeight;
+            TextHeightScaleFactor = TextHeight / StrokeFont.DesignHeight;
             AttachmentOffset = GetAlignmentOffset();
 
             var transform = UnrotatedTransform;
@@ -387,45 +394,6 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             FontWeight fontWeight = IsBold ? FontWeight.Bold : FontWeight.Normal;
             FontStyle fontStyle = IsItalic ? FontStyle.Italic : FontStyle.Normal;
             _fontFace = resCache.GetFontFace(FontFamilyName, fontWeight, FontStretch.Normal, fontStyle);
-        }
-
-        private List<Vector2d> GetLffVertices()
-        {
-            if (LffFont == null)
-            {
-                throw new Exception($"Font '{FontFamilyName}' not found in LffFontManager.");
-            }
-
-            List<Vector2d> vertices = [];
-
-            float penX = 0;
-
-            foreach (char c in Text)
-            {
-                if (!LffFont.Glyphs.TryGetValue(c, out var glyph))
-                {
-                    penX += LffFont.WordSpacing;
-                    continue;
-                }
-
-                foreach (var stroke in glyph.Strokes)
-                {
-                    foreach (var segment in stroke.Segments)
-                    {
-                        var pts = MathHelpers.TessellateBulge(segment.Start, segment.End, segment.Bulge);
-
-                        for (int i = 1; i < pts.Count; i++)
-                        {
-                            vertices.Add(new Vector2d(pts[i - 1].X + penX, pts[i - 1].Y));
-                            vertices.Add(new Vector2d(pts[i].X + penX, pts[i].Y));
-                        }
-                    }
-                }
-
-                penX += glyph.AdvanceWidth;
-            }
-
-            return vertices;
         }
 
         private Vector2d GetAlignmentOffset()
@@ -690,7 +658,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         private void GenerateLffDecorations(
             uint layerId, uint objectId, Vector2d renderOrigin)
         {
-            if (LffFont is null)
+            if (StrokeFont is null)
                 return;
 
             var transform = UnrotatedTransform;
@@ -700,12 +668,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             {
                 double startX = penX;
 
-                foreach (char c in segment.Text)
-                {
-                    penX += LffFont.Glyphs.TryGetValue(c, out var glyph)
-                        ? glyph.AdvanceWidth
-                        : LffFont.WordSpacing;
-                }
+                penX += StrokeTextGeometryBuilder.MeasureAdvance(StrokeFont, segment.Text);
 
                 if (!segment.IsUnderlined &&
                     !segment.IsOverstriked &&
@@ -726,7 +689,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                         start, end, layerId, objectId, renderOrigin);
                 }
 
-                double height = LffFont.DesignHeight;
+                double height = StrokeFont.DesignHeight;
 
                 if (segment.IsUnderlined)
                     AddLine(-height * UnderlineFactor);

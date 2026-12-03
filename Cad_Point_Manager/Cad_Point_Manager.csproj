@@ -57,6 +57,8 @@
     <Compile Remove="Models\CogoPointRepository.cs" />
     <Compile Remove="Models\Enums.cs" />
     <Compile Remove="Models\FontRendering\FontManager.cs" />
+    <Compile Remove="Models\FontRendering\LffFont.cs" />
+    <Compile Remove="Models\FontRendering\LffPathSegment.cs" />
     <Compile Remove="Models\FontRendering\TextRenderStyleResolver.cs" />
     <Compile Remove="Models\OffscreenBitmap.cs" />
     <Compile Remove="Models\OffscreenBitmapManager.cs" />

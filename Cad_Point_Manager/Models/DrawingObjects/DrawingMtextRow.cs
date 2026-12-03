@@ -19,9 +19,14 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
         public List<DrawingMtextSegment> Segments => _segments;
         public double Width =>
-            Segments.Sum(s => s.LffFont?.IsShx == true ? s.AdvanceWidth : s.Bounds.Width)
+            Segments.Sum(s =>
+                s.StrokeFont?.IsShx == true
+                    ? s.AdvanceWidth
+                    : s.Bounds.Width)
             +
-            Segments.Skip(1).Where(s => s.LffFont?.IsShx != true).Sum(s => s.SpaceWidth);
+            Segments.Skip(1)
+                .Where(s => s.StrokeFont?.IsShx != true)
+                .Sum(s => s.SpaceWidth);
 
         public Vector2d CurrentTranslate { get; private set; } = Vector2d.Zero;
         public Vector2d OverallTranslate { get; private set; } = Vector2d.Zero;

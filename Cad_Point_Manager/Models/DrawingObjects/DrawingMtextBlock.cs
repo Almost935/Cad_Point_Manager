@@ -339,7 +339,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                 var lastRow = _rows.Last();
 
                 double segmentWidth =
-                    segment.LffFont?.IsShx == true
+                    segment.StrokeFont?.IsShx == true
                         ? segment.AdvanceWidth
                         : segment.SpaceWidth + segment.Bounds.Width;
 

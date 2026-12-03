@@ -43,7 +43,7 @@ namespace Cad_Point_Manager.Models.DrawingObjects
         public double GlowOffset { get; set; }
         public double FontSizeFactor { get; set; } = 1;
         public double AdvanceWidth { get; set; }
-        public LffFont LffFont { get; set; }
+        public StrokeFont StrokeFont { get; set; }
         #endregion
 
         #region Constructors
@@ -234,17 +234,31 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
             if (TextRenderStyle == TextRenderStyle.Stroke)
             {
-                List<Vector2d> vertices = GetLffVertices();
-                LineInstances = GetLineVertices(vertices, layerId, objectId, renderOrigin);
-                GetMtextBounds(renderOrigin);
-                SpaceWidth = LffFont.WordSpacing * TextHeightScaleFactor;
+                StrokeFont ??= CadFontManager.GetFont(FontFamilyName);
 
-                if (LffFont.IsShx)
+                List<Vector2d> vertices =
+                    StrokeTextGeometryBuilder.GetVertices(
+                        StrokeFont, Text, out double rawAdvanceWidth);
+
+                LineInstances = GetLineVertices(
+                    vertices, layerId, objectId, renderOrigin);
+
+                GetMtextBounds(renderOrigin);
+
+                SpaceWidth =
+                    StrokeFont.WordSpacing * TextHeightScaleFactor
+                    * TextWidthScaleFactor;
+
+                if (StrokeFont.IsShx)
                 {
-                    AdvanceWidth = GetShxAdvanceWidth();
+                    AdvanceWidth =
+                        rawAdvanceWidth *
+                        TextHeightScaleFactor *
+                        TextWidthScaleFactor;
                 }
                 else
                 {
+                    // Preserve your existing LFF layout behavior.
                     AdvanceWidth = SpaceWidth + Bounds.Width;
                 }
 
@@ -294,12 +308,12 @@ namespace Cad_Point_Manager.Models.DrawingObjects
 
             if (TextRenderStyle == TextRenderStyle.Triangle) { return lineInstances; }
 
-            if (LffFont is null)
+            if (StrokeFont is null)
             {
-                throw new Exception("LffFont is null.");
+                throw new Exception("StrokeFont is null.");
             }
 
-            TextHeightScaleFactor = TextHeight / LffFont.DesignHeight;
+            TextHeightScaleFactor = TextHeight / StrokeFont.DesignHeight;
 
             var transform = UnrotatedTransform;
             double accumulatedDistance = 0.0;
@@ -358,46 +372,6 @@ namespace Cad_Point_Manager.Models.DrawingObjects
             _fontFace = resCache.GetFontFace(FontFamilyName, fontWeight, FontStretch.Normal, fontStyle);
         }
 
-        private List<Vector2d> GetLffVertices()
-        {
-            LffFont = LffFontManager.GetFont(FontFamilyName);
-
-            if (LffFont == null)
-            {
-                throw new Exception($"Font '{FontFamilyName}' not found in LffFontManager.");
-            }
-
-            List<Vector2d> vertices = [];
-            double penX = 0;
-
-            foreach (char c in Text)
-            {
-                if (!LffFont.Glyphs.TryGetValue(c, out var glyph))
-                {
-                    penX += LffFont.WordSpacing;
-                    continue;
-                }
-
-                foreach (var stroke in glyph.Strokes)
-                {
-                    foreach (var segment in stroke.Segments)
-                    {
-                        var pts = MathHelpers.TessellateBulge(segment.Start, segment.End, segment.Bulge);
-
-                        for (int i = 1; i < pts.Count; i++)
-                        {
-                            vertices.Add(new Vector2d(pts[i - 1].X + penX, pts[i - 1].Y));
-                            vertices.Add(new Vector2d(pts[i].X + penX, pts[i].Y));
-                        }
-                    }
-                }
-
-                penX += glyph.AdvanceWidth;
-            }
-
-            return vertices;
-        }
-
         public void GenerateDecorations(
             uint layerId, uint objectId, Vector2d renderOrigin)
         {
@@ -417,24 +391,6 @@ namespace Cad_Point_Manager.Models.DrawingObjects
                 renderOrigin);
         }
 
-        private double GetShxAdvanceWidth()
-        {
-            double width = 0;
-
-            foreach (char c in Text)
-            {
-                if (LffFont.Glyphs.TryGetValue(c, out var glyph))
-                {
-                    width += glyph.AdvanceWidth;
-                }
-                else
-                {
-                    width += LffFont.WordSpacing;
-                }
-            }
-
-            return width * TextHeightScaleFactor * TextWidthScaleFactor;
-        }
         #endregion
 
         #region IDisposable Support

@@ -8,11 +8,11 @@ using System.Threading.Tasks;
 
 namespace Cad_Point_Manager.Models.FontRendering
 {
-    public static class LffFontManager
+    public static class CadFontManager
     {
-        private static readonly Dictionary<string, LffFont> _cache = new();
+        private static readonly Dictionary<string, StrokeFont> _cache = new();
 
-        public static LffFont GetFont(string filename)
+        public static StrokeFont GetFont(string filename)
         {
             filename = filename.ToLowerInvariant();
 
